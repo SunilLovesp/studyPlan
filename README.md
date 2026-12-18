@@ -2,6 +2,30 @@
 
 A Flutter study planner for students: tasks and assignments, a weekly timetable, reminders, focus timer, exam prep, notes, goals, and more. It runs on iPhone, Android phones, iPad, the web, and desktop, with layouts that adapt from small phones up to large screens.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/sign_in.png" width="200" alt="Sign in or continue as guest"><br><sub>Sign in or continue as guest</sub></td>
+    <td align="center"><img src="docs/screenshots/today.png" width="200" alt="Today"><br><sub>Today</sub></td>
+    <td align="center"><img src="docs/screenshots/timetable.png" width="200" alt="Timetable"><br><sub>Timetable</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/focus_mode.png" width="200" alt="Focus mode"><br><sub>Focus mode</sub></td>
+    <td align="center"><img src="docs/screenshots/analytics.png" width="200" alt="Progress & analytics"><br><sub>Progress & analytics</sub></td>
+    <td align="center"><img src="docs/screenshots/exam_prep.png" width="200" alt="Exam preparation"><br><sub>Exam preparation</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/study_assistant.png" width="200" alt="AI study assistant"><br><sub>AI study assistant</sub></td>
+    <td align="center"><img src="docs/screenshots/notes.png" width="200" alt="Notes & resources"><br><sub>Notes & resources</sub></td>
+    <td align="center"><img src="docs/screenshots/life_hub.png" width="200" alt="Student life hub"><br><sub>Student life hub</sub></td>
+  </tr>
+</table>
+
+**Tablet and desktop:** a sidebar replaces the bottom navigation bar.
+
+<img src="docs/screenshots/desktop.png" alt="Desktop layout with sidebar" width="820">
+
 ## Features
 
 | Area | What it does |
@@ -132,6 +156,16 @@ flutter test
 
 It fails on any layout overflow or framework error. It also tests the guest sign-in flow. Run it after UI changes to check the app still fits on all phones.
 
+### Updating the screenshots
+
+The README images are generated, not captured by hand. On a Mac, run:
+
+```sh
+flutter test screenshots/take_screenshots_test.dart --update-goldens
+```
+
+This renders each screen at iPhone size (393×852) and desktop size (1280×800) using real fonts and icons. It writes the PNGs to `docs/screenshots/`. Rerun it after UI changes, then commit the updated images.
+
 ## Project structure
 
 ```
@@ -151,6 +185,9 @@ lib/
     └── dialog_helpers.dart    # Disposes dialog text controllers after the dialog closes
 test/
 └── widget_test.dart           # Multi-screen-size layout and guest-flow tests
+screenshots/
+└── take_screenshots_test.dart # Generates the README screenshots
+docs/screenshots/              # README images
 ```
 
 ## Responsive layout

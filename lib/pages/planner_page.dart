@@ -67,10 +67,16 @@ class _PlannerPageState extends State<PlannerPage> {
     return 'Good evening';
   }
 
-  String get _greetingEmoji {
+  /// Sun during the day, moon at night. An icon renders identically on every
+  /// platform, unlike emoji.
+  Widget get _greetingIcon {
     final hour = DateTime.now().hour;
-    if (hour < 17 && hour >= 5) return '☀️';
-    return '🌙';
+    final day = hour >= 5 && hour < 17;
+    return Icon(
+      day ? Icons.wb_sunny_rounded : Icons.nightlight_round,
+      size: 26,
+      color: day ? const Color(0xFFE5A54B) : const Color(0xFF8C7BC8),
+    );
   }
 
   /// Sunday-to-Saturday dates for the current week.
@@ -742,9 +748,17 @@ class _PlannerPageState extends State<PlannerPage> {
               ),
             ),
             SizedBox(height: 8),
-            Text(
-              '$_greetingWord, $studentName $_greetingEmoji',
-              style: TextStyle(
+            Text.rich(
+              TextSpan(
+                text: '$_greetingWord, $studentName ',
+                children: [
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: _greetingIcon,
+                  ),
+                ],
+              ),
+              style: const TextStyle(
                 color: ink,
                 fontSize: 27,
                 fontWeight: FontWeight.w800,

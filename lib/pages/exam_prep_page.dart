@@ -144,13 +144,15 @@ class _ExamPrepPageState extends State<ExamPrepPage> {
     );
   }
 
+  /// Icon beside the text on roomy tiles; icon above the text on narrow ones
+  /// (three tiles share a phone's width) so labels don't break mid-word.
   Widget _stat(IconData icon, String value, String label, Color color) =>
       Container(
         padding: const EdgeInsets.all(15),
         decoration: _cardDecoration(),
-        child: Row(
-          children: [
-            Container(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final badge = Container(
               width: 36,
               height: 36,
               decoration: BoxDecoration(
@@ -158,28 +160,35 @@ class _ExamPrepPageState extends State<ExamPrepPage> {
                 borderRadius: BorderRadius.circular(11),
               ),
               child: Icon(icon, color: color, size: 18),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
+            );
+            final text = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: const TextStyle(
+                    color: ink,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 17,
+                  ),
+                ),
+                Text(label, style: const TextStyle(color: muted, fontSize: 10)),
+              ],
+            );
+            if (constraints.maxWidth < 140) {
+              return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    value,
-                    style: const TextStyle(
-                      color: ink,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 17,
-                    ),
-                  ),
-                  Text(
-                    label,
-                    style: const TextStyle(color: muted, fontSize: 10),
-                  ),
-                ],
-              ),
-            ),
-          ],
+                children: [badge, const SizedBox(height: 10), text],
+              );
+            }
+            return Row(
+              children: [
+                badge,
+                const SizedBox(width: 10),
+                Expanded(child: text),
+              ],
+            );
+          },
         ),
       );
 
