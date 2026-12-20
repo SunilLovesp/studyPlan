@@ -6,8 +6,10 @@ import 'firebase_options.dart';
 import 'pages/phone_auth_page.dart';
 import 'pages/phone_lock_page.dart';
 import 'pages/planner_page.dart';
+import 'services/alarm_service.dart';
 import 'services/auth_helpers.dart';
 import 'services/phone_lock_service.dart';
+import 'services/sound_settings.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -24,6 +26,8 @@ Future<void> main() async {
     debugPrint('Firebase unavailable: $error');
     firebaseReady = false;
   }
+  await SoundSettings.instance.load();
+  await AlarmService.instance.init();
   runApp(StudyFlowApp(firebaseReady: firebaseReady));
 }
 
@@ -54,6 +58,7 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
       navigator,
       startedAt: session.startedAt,
       endsAt: session.endsAt,
+      isNewSession: false,
     );
   }
 

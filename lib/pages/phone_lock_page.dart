@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/alarm_service.dart';
 import '../services/phone_lock_service.dart';
+import '../services/sound_settings.dart';
 import '../theme/app_theme.dart';
 
 /// Outcome of a locked focus session, returned when [PhoneLockPage] closes.
@@ -25,12 +27,17 @@ Future<PhoneLockResult?> showPhoneLock(
   required DateTime startedAt,
   required DateTime endsAt,
   String goal = '',
+  bool isNewSession = true,
 }) => navigator.push<PhoneLockResult>(
   PageRouteBuilder<PhoneLockResult>(
     opaque: true,
     fullscreenDialog: true,
-    pageBuilder: (_, _, _) =>
-        PhoneLockPage(startedAt: startedAt, endsAt: endsAt, goal: goal),
+    pageBuilder: (_, _, _) => PhoneLockPage(
+      startedAt: startedAt,
+      endsAt: endsAt,
+      goal: goal,
+      isNewSession: isNewSession,
+    ),
     transitionsBuilder: (_, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),
   ),
@@ -43,8 +50,12 @@ class PhoneLockPage extends StatefulWidget {
     required this.startedAt,
     required this.endsAt,
     this.goal = '',
+    this.isNewSession = true,
     super.key,
   });
+
+  /// False when re-opening a session after an app restart (no start beep).
+  final bool isNewSession;
 
   final DateTime startedAt;
   final DateTime endsAt;
@@ -82,6 +93,10 @@ class _PhoneLockPageState extends State<PhoneLockPage>
     WidgetsBinding.instance.addObserver(this);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _engageOsLock();
+    _scheduleFinishedAlert();
+    if (widget.isNewSession) {
+      TonePicker.play(SoundSettings.instance.toneFor(SoundSlot.focusStart));
+    }
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
   }
 
@@ -90,7 +105,10 @@ class _PhoneLockPageState extends State<PhoneLockPage>
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     _hold.dispose();
-    if (!_finished) _releaseLock();
+    if (!_finished) {
+      _releaseLock();
+      AlarmService.instance.cancel(AlarmService.focusCompleteId);
+    }
     super.dispose();
   }
 
@@ -118,6 +136,19 @@ class _PhoneLockPageState extends State<PhoneLockPage>
       case AppLifecycleState.detached:
         break;
     }
+  }
+
+  /// Rings the "Focus complete" tone when the session ends. On iOS the
+  /// native Screen Time lock posts its own end-of-session notification.
+  void _scheduleFinishedAlert() {
+    if (!PhoneLockService.isAndroid) return;
+    AlarmService.instance.schedule(
+      id: AlarmService.focusCompleteId,
+      title: 'Focus session complete',
+      body: 'Nice work! Your phone is unlocked.',
+      when: widget.endsAt,
+      slot: SoundSlot.focusComplete,
+    );
   }
 
   Future<void> _engageOsLock() async {
@@ -172,6 +203,8 @@ class _PhoneLockPageState extends State<PhoneLockPage>
     if (_finished) return;
     _finished = true;
     _ticker?.cancel();
+    // Ended early: don't ring the "complete" tone later.
+    if (!completed) AlarmService.instance.cancel(AlarmService.focusCompleteId);
     await _releaseLock();
     if (!mounted) return;
     final elapsed = DateTime.now().difference(widget.startedAt).inSeconds;

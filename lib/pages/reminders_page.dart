@@ -1,25 +1,38 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/responsive_page_header.dart';
-
+import '../services/alarm_service.dart';
+import '../services/sound_settings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/dialog_helpers.dart';
+import '../widgets/responsive_page_header.dart';
+import '../widgets/sound_tile.dart';
 
 enum ReminderKind { deadline, exam, classTime, custom, dailyStudy, overdue }
 
 class StudyReminder {
   StudyReminder({
+    required this.id,
     required this.title,
     required this.detail,
     required this.time,
     required this.kind,
+    this.when,
+    this.tone,
     this.enabled = true,
   });
 
+  /// Notification id used to schedule / cancel this reminder's alarm.
+  final int id;
   final String title;
   final String detail;
   final String time;
   final ReminderKind kind;
+
+  /// When the alarm rings. Null for reminders without a set time.
+  final DateTime? when;
+
+  /// Tone for this reminder only; null uses the default reminder tone.
+  final AlarmTone? tone;
   bool enabled;
 }
 
@@ -42,6 +55,61 @@ class _RemindersPageState extends State<RemindersPage> {
   };
   int leadHours = 24;
   TimeOfDay dailyTime = const TimeOfDay(hour: 18, minute: 0);
+  int _nextId = AlarmService.firstReminderId;
+
+  Future<void> _schedule(StudyReminder alert) async {
+    final when = alert.when;
+    if (when == null || !alert.enabled || !when.isAfter(DateTime.now())) {
+      return;
+    }
+    await AlarmService.instance.ensurePermissions();
+    await AlarmService.instance.schedule(
+      id: alert.id,
+      title: alert.title,
+      body: alert.detail,
+      when: when,
+      slot: SoundSlot.reminder,
+      tone: alert.tone,
+    );
+  }
+
+  Future<void> _setEnabled(StudyReminder alert, bool enabled) async {
+    setState(() => alert.enabled = enabled);
+    if (enabled) {
+      await _schedule(alert);
+    } else {
+      await AlarmService.instance.cancel(alert.id);
+    }
+  }
+
+  Future<void> _delete(StudyReminder alert) async {
+    setState(() => alerts.remove(alert));
+    await AlarmService.instance.cancel(alert.id);
+  }
+
+  /// Schedules (or cancels) the repeating daily study nudge.
+  Future<void> _syncDailyNudge() async {
+    if (preferences[ReminderKind.dailyStudy] != true) {
+      await AlarmService.instance.cancel(AlarmService.dailyStudyId);
+      return;
+    }
+    await AlarmService.instance.ensurePermissions();
+    await AlarmService.instance.schedule(
+      id: AlarmService.dailyStudyId,
+      title: 'Time to study',
+      body: 'Your daily study session is starting. Open Studyflow to focus.',
+      when: _nextOccurrence(dailyTime),
+      slot: SoundSlot.reminder,
+      daily: true,
+    );
+  }
+
+  static DateTime _nextOccurrence(TimeOfDay time) {
+    final now = DateTime.now();
+    var at = DateTime(now.year, now.month, now.day, time.hour, time.minute);
+    if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
+    return at;
+  }
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -172,12 +240,41 @@ class _RemindersPageState extends State<RemindersPage> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
+              if (alert.tone != null) ...[
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    Icon(
+                      alert.tone!.isSilent
+                          ? Icons.volume_off_rounded
+                          : Icons.music_note_rounded,
+                      size: 12,
+                      color: muted,
+                    ),
+                    const SizedBox(width: 3),
+                    Expanded(
+                      child: Text(
+                        alert.tone!.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: muted, fontSize: 10),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
         Switch(
           value: alert.enabled,
-          onChanged: (value) => setState(() => alert.enabled = value),
+          onChanged: (value) => _setEnabled(alert, value),
+        ),
+        IconButton(
+          tooltip: 'Delete reminder',
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.delete_outline, color: muted, size: 19),
+          onPressed: () => _delete(alert),
         ),
       ],
     ),
@@ -275,6 +372,11 @@ class _RemindersPageState extends State<RemindersPage> {
           trailing: const Icon(Icons.chevron_right, color: muted),
           onTap: _chooseDailyTime,
         ),
+        const Divider(height: 24),
+        const SoundSettingsCard(
+          title: 'Alarm tone',
+          slots: [SoundSlot.reminder],
+        ),
       ],
     ),
   );
@@ -296,7 +398,10 @@ class _RemindersPageState extends State<RemindersPage> {
           style: const TextStyle(color: muted, fontSize: 10),
         ),
         value: preferences[kind] ?? false,
-        onChanged: (value) => setState(() => preferences[kind] = value),
+        onChanged: (value) {
+          setState(() => preferences[kind] = value);
+          if (kind == ReminderKind.dailyStudy) _syncDailyNudge();
+        },
       );
 
   Future<void> _chooseDailyTime() async {
@@ -304,13 +409,18 @@ class _RemindersPageState extends State<RemindersPage> {
       context: context,
       initialTime: dailyTime,
     );
-    if (result != null && mounted) setState(() => dailyTime = result);
+    if (result != null && mounted) {
+      setState(() => dailyTime = result);
+      await _syncDailyNudge();
+    }
   }
 
   Future<void> _addReminder() async {
     final title = TextEditingController();
     final detail = TextEditingController();
-    var time = const TimeOfDay(hour: 17, minute: 0);
+    final now = TimeOfDay.now();
+    var time = TimeOfDay(hour: (now.hour + 1) % 24, minute: 0);
+    AlarmTone? tone;
     final result = await showDialog<StudyReminder>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -338,7 +448,43 @@ class _RemindersPageState extends State<RemindersPage> {
                   if (picked != null) refresh(() => time = picked);
                 },
                 icon: const Icon(Icons.schedule),
-                label: Text('Notify at ${time.format(context)}'),
+                label: Text('Ring at ${time.format(context)}'),
+              ),
+              const SizedBox(height: 4),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: Icon(
+                  (tone ?? SoundSettings.instance.toneFor(SoundSlot.reminder))
+                          .isSilent
+                      ? Icons.volume_off_rounded
+                      : Icons.music_note_rounded,
+                  color: green,
+                ),
+                title: const Text('Alarm tone'),
+                subtitle: Text(
+                  tone?.title ??
+                      'Default · ${SoundSettings.instance.toneFor(SoundSlot.reminder).title}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: tone == null
+                    ? const Icon(Icons.chevron_right)
+                    : IconButton(
+                        tooltip: 'Use default tone',
+                        icon: const Icon(Icons.close),
+                        onPressed: () => refresh(() => tone = null),
+                      ),
+                enabled: TonePicker.isSupported,
+                onTap: () async {
+                  final picked = await TonePicker.pick(
+                    title: 'Alarm tone',
+                    current:
+                        tone ??
+                        SoundSettings.instance.toneFor(SoundSlot.reminder),
+                  );
+                  if (picked != null) refresh(() => tone = picked);
+                },
               ),
             ],
           ),
@@ -350,15 +496,21 @@ class _RemindersPageState extends State<RemindersPage> {
             FilledButton(
               onPressed: () {
                 if (title.text.trim().isEmpty) return;
+                final when = _nextOccurrence(time);
+                final isToday = when.day == DateTime.now().day;
                 Navigator.pop(
                   dialogContext,
                   StudyReminder(
+                    id: _nextId++,
                     title: title.text.trim(),
                     detail: detail.text.trim().isEmpty
                         ? 'Custom reminder'
                         : detail.text.trim(),
-                    time: 'Today, ${time.format(context)}',
+                    time:
+                        '${isToday ? 'Today' : 'Tomorrow'}, ${time.format(context)}',
                     kind: ReminderKind.custom,
+                    when: when,
+                    tone: tone,
                   ),
                 );
               },
@@ -369,7 +521,10 @@ class _RemindersPageState extends State<RemindersPage> {
       ),
     );
     disposeAfterDialog([title, detail]);
-    if (result != null && mounted) setState(() => alerts.insert(0, result));
+    if (result != null && mounted) {
+      setState(() => alerts.insert(0, result));
+      await _schedule(result);
+    }
   }
 
   Widget _card({required Widget child}) => Container(

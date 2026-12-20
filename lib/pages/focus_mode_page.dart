@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../services/alarm_service.dart';
 import '../services/phone_lock_service.dart';
+import '../services/sound_settings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/responsive_page_header.dart';
+import '../widgets/sound_tile.dart';
 import 'phone_lock_page.dart';
 
 enum FocusPhase { focus, breakTime }
@@ -31,6 +34,7 @@ class FocusTimerController extends ChangeNotifier {
 
   void setPreset(int focus, int pause) {
     _pause();
+    _cancelBreakAlert();
     focusMinutes = focus;
     breakMinutes = pause;
     phase = FocusPhase.focus;
@@ -47,19 +51,37 @@ class FocusTimerController extends ChangeNotifier {
   void toggle() {
     if (isRunning) {
       _pause();
+      _cancelBreakAlert();
       notifyListeners();
       return;
     }
     isRunning = true;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    if (phase == FocusPhase.breakTime) _scheduleBreakAlert();
     notifyListeners();
   }
 
   void pause() {
     if (!isRunning) return;
     _pause();
+    _cancelBreakAlert();
     notifyListeners();
   }
+
+  /// Rings the "Break over" tone when the break ends, even if the app is
+  /// in the background or the screen is off.
+  void _scheduleBreakAlert() {
+    AlarmService.instance.schedule(
+      id: AlarmService.breakOverId,
+      title: 'Break over',
+      body: 'Time to get back to focus. Tap Start focus to lock in.',
+      when: DateTime.now().add(Duration(seconds: remainingSeconds)),
+      slot: SoundSlot.breakOver,
+    );
+  }
+
+  void _cancelBreakAlert() =>
+      AlarmService.instance.cancel(AlarmService.breakOverId);
 
   /// Starts the break countdown after a locked focus block finishes.
   void startBreak() {
@@ -69,6 +91,7 @@ class FocusTimerController extends ChangeNotifier {
     sessionFocusedSeconds = 0;
     isRunning = true;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    _scheduleBreakAlert();
     notifyListeners();
   }
 
@@ -81,6 +104,7 @@ class FocusTimerController extends ChangeNotifier {
 
   void reset() {
     _pause();
+    _cancelBreakAlert();
     phase = FocusPhase.focus;
     remainingSeconds = focusMinutes * 60;
     sessionFocusedSeconds = 0;
@@ -177,6 +201,19 @@ class _FocusModePageState extends State<FocusModePage> {
             _timerCard(),
             const SizedBox(height: 16),
             _metrics(),
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              decoration: _cardDecoration(),
+              child: const SoundSettingsCard(
+                slots: [
+                  SoundSlot.focusStart,
+                  SoundSlot.focusComplete,
+                  SoundSlot.breakOver,
+                ],
+              ),
+            ),
             const SizedBox(height: 16),
             _tipsCard(),
           ],
@@ -592,6 +629,9 @@ class _FocusModePageState extends State<FocusModePage> {
     final confirmed = !askFirst || await _confirmLock(minutes);
     if (!confirmed || !mounted) return null;
 
+    // Needed so the "Focus complete" sound can ring at the end.
+    await AlarmService.instance.ensurePermissions();
+    if (!mounted) return null;
     final permissionError = await PhoneLockService.prepare();
     if (!mounted) return null;
     if (permissionError != null) {
