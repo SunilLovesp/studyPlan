@@ -643,6 +643,28 @@ class _PlannerPageState extends State<PlannerPage> {
               style: const TextStyle(color: muted, fontSize: 13),
             ),
           ),
+        // Home screen: one shortcut into Focus mode.
+        if (selectedNav <= 1) ...[
+          if (MediaQuery.sizeOf(context).width < 400)
+            IconButton.filled(
+              onPressed: () => setState(() => selectedNav = 8),
+              tooltip: 'Focus mode',
+              icon: const Icon(Icons.lock_clock_rounded, size: 19),
+              style: IconButton.styleFrom(backgroundColor: green),
+            )
+          else
+            FilledButton.icon(
+              onPressed: () => setState(() => selectedNav = 8),
+              icon: const Icon(Icons.lock_clock_rounded, size: 17),
+              label: const Text('Focus'),
+              style: FilledButton.styleFrom(
+                backgroundColor: green,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+              ),
+            ),
+          const SizedBox(width: 4),
+        ],
         IconButton(
           onPressed: () {},
           icon: const Icon(Icons.search_rounded, color: muted),
@@ -893,25 +915,7 @@ class _PlannerPageState extends State<PlannerPage> {
           'Block out distractions and work through your tasks.',
           style: TextStyle(color: Color(0xFFD0E1D9), fontSize: 12),
         ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: () => setState(() => selectedNav = 8),
-            icon: const Icon(Icons.lock_clock_rounded, size: 18),
-            label: const Text('Start focus mode'),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF8BD1AF),
-              foregroundColor: ink,
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              textStyle: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 19),
         Row(
           children: [
             const Icon(
