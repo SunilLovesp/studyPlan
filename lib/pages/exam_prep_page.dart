@@ -38,31 +38,8 @@ class ExamPrepPage extends StatefulWidget {
 
 class _ExamPrepPageState extends State<ExamPrepPage> {
   late final Timer _ticker;
-  final exams = <ExamPlan>[
-    ExamPlan(
-      name: 'Midterm exam',
-      subject: 'World History',
-      date: DateTime.now().add(const Duration(days: 12)),
-      topics: [
-        ExamTopic('Early civilizations', complete: true),
-        ExamTopic('Trade routes'),
-        ExamTopic('Empires & expansion'),
-        ExamTopic('Chapter 9 review'),
-      ],
-    ),
-    ExamPlan(
-      name: 'Unit test',
-      subject: 'Calculus II',
-      date: DateTime.now().add(const Duration(days: 23)),
-      topics: [
-        ExamTopic('Integration techniques'),
-        ExamTopic('Series'),
-        ExamTopic('Practice problems'),
-      ],
-      revisionEnabled: false,
-    ),
-  ];
-  final expanded = <int>{0};
+  final exams = <ExamPlan>[];
+  final expanded = <int>{};
 
   @override
   void initState() {
@@ -90,6 +67,7 @@ class _ExamPrepPageState extends State<ExamPrepPage> {
             const SizedBox(height: 20),
             _overview(),
             const SizedBox(height: 18),
+            if (exams.isEmpty) _emptyState(),
             ...exams.asMap().entries.map(
               (entry) => _examCard(entry.key, entry.value),
             ),
@@ -143,6 +121,23 @@ class _ExamPrepPageState extends State<ExamPrepPage> {
       ],
     );
   }
+
+  Widget _emptyState() => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 32),
+    decoration: _cardDecoration(),
+    child: const Column(
+      children: [
+        Icon(Icons.menu_book_outlined, color: green, size: 30),
+        SizedBox(height: 10),
+        Text(
+          'No exam plans yet — tap New exam plan to add one.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: muted, fontSize: 12),
+        ),
+      ],
+    ),
+  );
 
   /// Icon beside the text on roomy tiles; icon above the text on narrow ones
   /// (three tiles share a phone's width) so labels don't break mid-word.
@@ -326,6 +321,14 @@ class _ExamPrepPageState extends State<ExamPrepPage> {
                       setState(() => topic.complete = value ?? false),
                 ),
               ),
+              if (exam.topics.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'No topics yet — tap Add topic to build your checklist.',
+                    style: TextStyle(color: muted, fontSize: 10),
+                  ),
+                ),
               const Divider(height: 22),
               Row(
                 children: [
@@ -534,11 +537,16 @@ class _ExamPrepPageState extends State<ExamPrepPage> {
   }
 
   Future<void> _schedulePractice(ExamPlan exam) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // Keep the picker range valid when the exam is today or already passed.
+    final lastDate = exam.date.isBefore(today) ? today : exam.date;
+    final tomorrow = today.add(const Duration(days: 1));
     final date = await showDatePicker(
       context: context,
-      initialDate: DateTime.now().add(const Duration(days: 1)),
-      firstDate: DateTime.now(),
-      lastDate: exam.date,
+      initialDate: tomorrow.isAfter(lastDate) ? today : tomorrow,
+      firstDate: today,
+      lastDate: lastDate,
     );
     if (date != null && mounted) {
       setState(() => exam.practiceTests++);

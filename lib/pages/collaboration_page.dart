@@ -55,58 +55,7 @@ class CollaborationPage extends StatefulWidget {
 }
 
 class _CollaborationPageState extends State<CollaborationPage> {
-  final groups = <StudyGroup>[
-    StudyGroup(
-      name: 'Bio lab crew',
-      subject: 'Biology',
-      schedule: 'Tuesday · 4:00 PM · Library study room',
-      members: [_currentStudentMember, 'Maya', 'Alex'],
-      tasks: [
-        GroupTask(
-          title: 'Collect research sources',
-          assignee: 'Maya',
-          deadline: DateTime.now().add(const Duration(days: 1)),
-        ),
-        GroupTask(
-          title: 'Draft methods section',
-          assignee: _currentStudentMember,
-          deadline: DateTime.now().add(const Duration(days: 3)),
-        ),
-        GroupTask(
-          title: 'Review lab data',
-          assignee: 'Alex',
-          deadline: DateTime.now().add(const Duration(days: 4)),
-          complete: true,
-        ),
-      ],
-      messages: [
-        GroupMessage(
-          'Maya',
-          'I added two sources to the shared doc.',
-          DateTime.now().subtract(const Duration(minutes: 20)),
-        ),
-        GroupMessage(
-          'Alex',
-          'Great! I’ll bring the lab results tomorrow.',
-          DateTime.now().subtract(const Duration(minutes: 10)),
-        ),
-      ],
-    ),
-    StudyGroup(
-      name: 'Calculus study pod',
-      subject: 'Calculus II',
-      schedule: 'Thursday · 5:30 PM · Online',
-      members: [_currentStudentMember, 'Noah'],
-      tasks: [
-        GroupTask(
-          title: 'Work through practice set',
-          assignee: 'Noah',
-          deadline: DateTime.now().add(const Duration(days: 2)),
-        ),
-      ],
-      messages: [],
-    ),
-  ];
+  final groups = <StudyGroup>[];
   int selectedGroup = 0;
   final chatController = TextEditingController();
   StudyGroup get group => groups[selectedGroup];
@@ -132,6 +81,15 @@ class _CollaborationPageState extends State<CollaborationPage> {
             const SizedBox(height: 20),
             LayoutBuilder(
               builder: (context, constraints) {
+                if (groups.isEmpty) {
+                  return Column(
+                    children: [
+                      _groupSelector(),
+                      const SizedBox(height: 16),
+                      _emptyGroupsCard(),
+                    ],
+                  );
+                }
                 if (constraints.maxWidth < 780) {
                   return Column(
                     children: [
@@ -253,6 +211,29 @@ class _CollaborationPageState extends State<CollaborationPage> {
     ),
   );
 
+  Widget _emptyGroupsCard() => _card(
+    child: const Column(
+      children: [
+        Icon(Icons.groups_outlined, color: green, size: 30),
+        SizedBox(height: 10),
+        Text(
+          'No study groups yet',
+          style: TextStyle(
+            color: ink,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        SizedBox(height: 4),
+        Text(
+          'Create a group to plan sessions, share tasks, and chat with classmates.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: muted, fontSize: 11),
+        ),
+      ],
+    ),
+  );
+
   Widget _groupWorkspace() => Column(
     children: [_scheduleCard(), const SizedBox(height: 14), _tasksCard()],
   );
@@ -327,7 +308,7 @@ class _CollaborationPageState extends State<CollaborationPage> {
                   avatar: CircleAvatar(
                     backgroundColor: const Color(0xFFE5EEE8),
                     child: Text(
-                      _displayName(member).characters.first,
+                      _displayName(member).characters.firstOrNull ?? '?',
                       style: const TextStyle(fontSize: 9, color: green),
                     ),
                   ),

@@ -17,12 +17,10 @@ class AnalyticsPage extends StatefulWidget {
 }
 
 class _AnalyticsPageState extends State<AnalyticsPage> {
-  final Map<String, bool> goals = {
-    'Study for 8 hours this week': true,
-    'Complete all high-priority tasks': false,
-    'Review notes on 3 days': false,
-  };
-  final List<int> weeklyMinutes = [75, 110, 45, 130, 90, 60, 0];
+  final Map<String, bool> goals = {};
+
+  /// Minutes studied over the last 7 days; index 6 is today.
+  final List<int> weeklyMinutes = List.filled(7, 0);
   Timer? timer;
   int focusSeconds = 0;
   bool isTracking = false;
@@ -40,6 +38,27 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
   int get totalMinutes =>
       weeklyMinutes.fold(0, (sum, value) => sum + value) + focusSeconds ~/ 60;
   int get achievedGoals => goals.values.where((goal) => goal).length;
+
+  /// Minutes per day including the session currently being timed.
+  List<int> get _dailyMinutes => [
+    for (var i = 0; i < 7; i++)
+      weeklyMinutes[i] + (i == 6 ? focusSeconds ~/ 60 : 0),
+  ];
+
+  /// Consecutive days with study time, ending today (or yesterday if today
+  /// has no study logged yet).
+  int get streak {
+    final days = _dailyMinutes;
+    var i = days[6] > 0 ? 6 : 5;
+    var count = 0;
+    while (i >= 0 && days[i] > 0) {
+      count++;
+      i--;
+    }
+    return count;
+  }
+
+  String get _streakLabel => '$streak ${streak == 1 ? 'day' : 'days'}';
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -72,7 +91,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                   ),
                   _statCard(
                     'Study streak',
-                    '4 days',
+                    _streakLabel,
                     Icons.local_fire_department_outlined,
                     const Color(0xFFD98A61),
                     _statWidth(constraints.maxWidth),
@@ -212,17 +231,25 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
           'Time spent in focused sessions',
           style: TextStyle(color: muted, fontSize: 10),
         ),
+        if (totalMinutes == 0)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              'No study time logged yet — start a focus session to fill this chart.',
+              style: TextStyle(color: muted, fontSize: 10),
+            ),
+          ),
         const SizedBox(height: 18),
         SizedBox(
           height: 150,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: List.generate(7, (i) {
-              final maxValue = weeklyMinutes
-                  .reduce((a, b) => a > b ? a : b)
+              final daily = _dailyMinutes;
+              final maxValue = daily
+                  .fold<int>(0, (a, b) => a > b ? a : b)
                   .clamp(1, 10000);
-              final value =
-                  weeklyMinutes[i] + (i == 6 ? focusSeconds ~/ 60 : 0);
+              final value = daily[i];
               final fraction = (value / maxValue).clamp(0.05, 1.0);
               final day = DateTime.now().subtract(Duration(days: 6 - i));
               return Expanded(
@@ -253,8 +280,9 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                       ),
                       const SizedBox(height: 7),
                       Text(
-                        const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
-                        style: TextStyle(color: muted, fontSize: 9),
+                        const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][day.weekday -
+                            1],
+                        style: const TextStyle(color: muted, fontSize: 9),
                       ),
                       Text(
                         '${day.day}',
@@ -429,6 +457,14 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
           'Build consistency with small targets.',
           style: TextStyle(color: muted, fontSize: 10),
         ),
+        if (goals.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 10),
+            child: Text(
+              'No weekly goals yet — tap Add to set one.',
+              style: TextStyle(color: muted, fontSize: 11),
+            ),
+          ),
         ...goals.entries.map(
           (entry) => CheckboxListTile(
             contentPadding: EdgeInsets.zero,
@@ -456,12 +492,12 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
               size: 18,
             ),
             const SizedBox(width: 7),
-            const Expanded(
+            Expanded(
               child: Text(
-                '4 day study streak',
+                '$streak day study streak',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: const TextStyle(
                   color: ink,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -476,20 +512,26 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     ),
   );
 
-  Widget _streakDots() => Row(
-    children: List.generate(
-      7,
-      (i) => Container(
-        margin: const EdgeInsets.only(left: 3),
-        width: 9,
-        height: 9,
-        decoration: BoxDecoration(
-          color: i < 4 ? const Color(0xFFD98A61) : const Color(0xFFE8ECE8),
-          shape: BoxShape.circle,
+  Widget _streakDots() {
+    final daily = _dailyMinutes;
+    return Row(
+      children: List.generate(
+        7,
+        (i) => Container(
+          margin: const EdgeInsets.only(left: 3),
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(
+            color: daily[i] > 0
+                ? const Color(0xFFD98A61)
+                : const Color(0xFFE8ECE8),
+            shape: BoxShape.circle,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
+
   Widget _card({required Widget child}) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(17),

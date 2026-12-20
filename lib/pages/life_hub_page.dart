@@ -34,56 +34,15 @@ class LifeHubPage extends StatefulWidget {
 
 class _LifeHubPageState extends State<LifeHubPage> {
   int section = 0;
-  int classesHeld = 42, classesAttended = 36, requiredAttendance = 75;
-  double monthlyBudget = 12000;
-  double sleepHours = 7.5;
-  int mood = 3, stress = 2;
-  int educationalMinutes = 180, distractingMinutes = 95;
-  final expenses = <StudentExpense>[
-    StudentExpense('Lunch', 'Food', 160, DateTime.now()),
-    StudentExpense(
-      'Notebook',
-      'Supplies',
-      240,
-      DateTime.now().subtract(const Duration(days: 1)),
-    ),
-    StudentExpense(
-      'Bus pass',
-      'Travel',
-      500,
-      DateTime.now().subtract(const Duration(days: 2)),
-    ),
-  ];
-  final routines = <String, bool>{
-    'Morning review': true,
-    'Take a short walk': false,
-    'Plan tomorrow': false,
-    'Read for 20 minutes': false,
-  };
-  final events = <CampusEvent>[
-    CampusEvent(
-      'Research poster workshop',
-      'Workshop',
-      DateTime.now().add(const Duration(days: 2)),
-      'Innovation Center',
-    ),
-    CampusEvent(
-      'Inter-college debate',
-      'Competition',
-      DateTime.now().add(const Duration(days: 5)),
-      'Auditorium',
-    ),
-    CampusEvent(
-      'Career pathways seminar',
-      'Seminar',
-      DateTime.now().add(const Duration(days: 8)),
-      'Lecture Hall B',
-    ),
-  ];
-  final reading = <ReadingItem>[
-    ReadingItem('Deep Work', 86, 296),
-    ReadingItem('A Short History of Nearly Everything', 121, 544),
-  ];
+  int classesHeld = 0, classesAttended = 0, requiredAttendance = 75;
+  double monthlyBudget = 0;
+  double? sleepHours;
+  int mood = 0, stress = 0;
+  int educationalMinutes = 0, distractingMinutes = 0;
+  final expenses = <StudentExpense>[];
+  final routines = <String, bool>{};
+  final events = <CampusEvent>[];
+  final reading = <ReadingItem>[];
   final moodEntries = <String>[];
 
   @override
@@ -295,7 +254,9 @@ class _LifeHubPageState extends State<LifeHubPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${attendancePercent.toStringAsFixed(1)}% current attendance',
+                      classesHeld == 0
+                          ? 'No classes logged yet'
+                          : '${attendancePercent.toStringAsFixed(1)}% current attendance',
                       style: const TextStyle(
                         color: ink,
                         fontWeight: FontWeight.w800,
@@ -303,7 +264,9 @@ class _LifeHubPageState extends State<LifeHubPage> {
                       ),
                     ),
                     Text(
-                      allowedMisses == 0
+                      classesHeld == 0
+                          ? 'Add classes held and attended to see your buffer.'
+                          : allowedMisses == 0
                           ? 'No more classes can be missed at this rate.'
                           : 'You can miss up to $allowedMisses more class${allowedMisses == 1 ? '' : 'es'} and stay at $requiredAttendance%.',
                       style: const TextStyle(color: muted, fontSize: 10),
@@ -379,7 +342,9 @@ class _LifeHubPageState extends State<LifeHubPage> {
               ),
             ),
             Text(
-              'Budget ₹${monthlyBudget.toStringAsFixed(0)}',
+              monthlyBudget <= 0
+                  ? 'Set a budget'
+                  : 'Budget ₹${monthlyBudget.toStringAsFixed(0)}',
               style: const TextStyle(
                 color: ink,
                 fontSize: 10,
@@ -395,13 +360,25 @@ class _LifeHubPageState extends State<LifeHubPage> {
         ClipRRect(
           borderRadius: BorderRadius.circular(5),
           child: LinearProgressIndicator(
-            value: (monthSpend / monthlyBudget).clamp(0.0, 1.0),
+            value: monthlyBudget <= 0
+                ? 0
+                : (monthSpend / monthlyBudget).clamp(0.0, 1.0),
             minHeight: 6,
-            color: monthSpend > monthlyBudget ? Colors.redAccent : green,
+            color: monthlyBudget > 0 && monthSpend > monthlyBudget
+                ? Colors.redAccent
+                : green,
             backgroundColor: const Color(0xFFE8ECE8),
           ),
         ),
         const SizedBox(height: 7),
+        if (expenses.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text(
+              'No expenses yet. Tap Add to log one.',
+              style: TextStyle(color: muted, fontSize: 10),
+            ),
+          ),
         ...expenses
             .take(5)
             .map(
@@ -462,7 +439,9 @@ class _LifeHubPageState extends State<LifeHubPage> {
             const Icon(Icons.bedtime_outlined, color: Color(0xFF7772B5)),
             const SizedBox(width: 8),
             Text(
-              '${sleepHours.toStringAsFixed(1)} hours last night',
+              sleepHours == null
+                  ? 'No sleep logged yet'
+                  : '${sleepHours!.toStringAsFixed(1)} hours last night',
               style: const TextStyle(
                 color: ink,
                 fontSize: 13,
@@ -474,9 +453,11 @@ class _LifeHubPageState extends State<LifeHubPage> {
           ],
         ),
         Text(
-          sleepHours < 7
+          sleepHours == null
+              ? 'Log how long you slept to track your routine.'
+              : sleepHours! < 7
               ? 'Try a steady bedtime to move toward 7–9 hours.'
-              : sleepHours > 9
+              : sleepHours! > 9
               ? 'You’re above the typical 7–9 hour recommendation.'
               : 'You’re within the suggested range. Keep a consistent bedtime.',
           style: const TextStyle(color: muted, fontSize: 10),
@@ -590,6 +571,11 @@ class _LifeHubPageState extends State<LifeHubPage> {
             ),
           ],
         ),
+        if (routines.isEmpty)
+          const Text(
+            'No routine steps yet. Add the habits you want to keep.',
+            style: TextStyle(color: muted, fontSize: 10),
+          ),
         ...routines.entries.map(
           (entry) => CheckboxListTile(
             dense: true,
@@ -635,6 +621,11 @@ class _LifeHubPageState extends State<LifeHubPage> {
             ),
           ],
         ),
+        if (events.isEmpty)
+          const Text(
+            'No events yet. Add workshops, seminars, or club meetups.',
+            style: TextStyle(color: muted, fontSize: 10),
+          ),
         ...events.map(
           (event) => ListTile(
             dense: true,
@@ -693,6 +684,11 @@ class _LifeHubPageState extends State<LifeHubPage> {
             ),
           ],
         ),
+        if (reading.isEmpty)
+          const Text(
+            'No books yet. Add one to track your reading.',
+            style: TextStyle(color: muted, fontSize: 10),
+          ),
         ...reading.map(
           (book) => Padding(
             padding: const EdgeInsets.only(top: 9),
@@ -731,7 +727,7 @@ class _LifeHubPageState extends State<LifeHubPage> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(5),
                   child: LinearProgressIndicator(
-                    value: book.read / book.total,
+                    value: book.total <= 0 ? 0 : book.read / book.total,
                     minHeight: 5,
                     color: green,
                     backgroundColor: const Color(0xFFE8ECE8),
@@ -785,7 +781,9 @@ class _LifeHubPageState extends State<LifeHubPage> {
         ),
         const SizedBox(height: 6),
         Text(
-          educationalMinutes >= distractingMinutes
+          educationalMinutes == 0 && distractingMinutes == 0
+              ? 'Log your app time to see how it balances out.'
+              : educationalMinutes >= distractingMinutes
               ? 'More of your tracked screen time supports learning.'
               : 'Consider a short focus block to rebalance today.',
           style: const TextStyle(color: muted, fontSize: 10),
@@ -853,7 +851,9 @@ class _LifeHubPageState extends State<LifeHubPage> {
   }
 
   Future<void> _editBudget() async {
-    final value = TextEditingController(text: monthlyBudget.toStringAsFixed(0));
+    final value = TextEditingController(
+      text: monthlyBudget > 0 ? monthlyBudget.toStringAsFixed(0) : '',
+    );
     final result = await showDialog<double>(
       context: context,
       builder: (context) => AlertDialog(
@@ -883,7 +883,7 @@ class _LifeHubPageState extends State<LifeHubPage> {
   }
 
   Future<void> _logSleep() async {
-    final value = TextEditingController(text: sleepHours.toString());
+    final value = TextEditingController(text: sleepHours?.toString() ?? '');
     final result = await showDialog<double>(
       context: context,
       builder: (context) => AlertDialog(
@@ -939,8 +939,14 @@ class _LifeHubPageState extends State<LifeHubPage> {
     disposeAfterDialog([note]);
     if (result != null && result.isNotEmpty && mounted) {
       setState(
-        () =>
-            moodEntries.insert(0, 'Mood $mood/5 · Stress $stress/5 · $result'),
+        () => moodEntries.insert(
+          0,
+          [
+            if (mood > 0) 'Mood $mood/5',
+            if (stress > 0) 'Stress $stress/5',
+            result,
+          ].join(' · '),
+        ),
       );
     }
   }

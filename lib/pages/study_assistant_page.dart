@@ -236,7 +236,14 @@ class _StudyAssistantPageState extends State<StudyAssistantPage> {
           ),
         ),
         const SizedBox(height: 13),
-        if (_conflicts.isEmpty)
+        if (_rankedTasks.isEmpty)
+          _insight(
+            Icons.inbox_outlined,
+            muted,
+            'No active tasks yet',
+            'Add assignments in the planner to check your workload.',
+          )
+        else if (_conflicts.isEmpty)
           _insight(
             Icons.check_circle_outline,
             green,
@@ -375,23 +382,31 @@ class _StudyAssistantPageState extends State<StudyAssistantPage> {
         ),
       ];
     }
+    // Start from the next 5-minute mark so the plan begins right away.
+    final now = DateTime.now();
+    var slot = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      now.hour,
+      now.minute,
+    ).add(Duration(minutes: 5 - now.minute % 5));
     final result = <Widget>[];
     for (var i = 0; i < tasks.length; i++) {
       result.add(
-        _planLine(
-          '${i == 0 ? '4:00' : '5:10'} PM',
-          tasks[i].course,
-          '45 min focused study',
-        ),
+        _planLine(_timeLabel(slot), tasks[i].course, '45 min focused study'),
       );
+      slot = slot.add(const Duration(minutes: 45));
       if (i < tasks.length - 1) {
-        result.add(
-          _planLine(i == 0 ? '4:45 PM' : '5:55 PM', 'Break', '25 min recharge'),
-        );
+        result.add(_planLine(_timeLabel(slot), 'Break', '25 min recharge'));
+        slot = slot.add(const Duration(minutes: 25));
       }
     }
     return result;
   }
+
+  String _timeLabel(DateTime time) =>
+      TimeOfDay.fromDateTime(time).format(context);
 
   Widget _planLine(String time, String title, String detail) => Padding(
     padding: const EdgeInsets.only(bottom: 8),

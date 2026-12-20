@@ -98,41 +98,40 @@ class _PlannerPageState extends State<PlannerPage> {
 
   String get studentInitial => studentName.characters.first.toUpperCase();
 
-  final tasks = <PlannerTask>[
-    PlannerTask(
-      title: 'Problem set 04',
-      course: 'Calculus II',
-      due: DateTime.now().add(const Duration(days: 1)),
-      kind: 'Homework',
-      priority: TaskPriority.high,
-      status: TaskStatus.ongoing,
-      notes: 'Review the examples from lecture 6.',
-      resource: '',
-      color: const Color(0xFF6986CB),
-    ),
-    PlannerTask(
-      title: 'Read chapter 8',
-      course: 'World History',
-      due: DateTime.now().add(const Duration(days: 2)),
-      kind: 'Assignment',
-      priority: TaskPriority.medium,
-      status: TaskStatus.completed,
-      notes: '',
-      resource: '',
-      color: const Color(0xFFD98A61),
-    ),
-    PlannerTask(
-      title: 'Lab report draft',
-      course: 'Biology',
-      due: DateTime.now().add(const Duration(days: 3)),
-      kind: 'Project',
-      priority: TaskPriority.medium,
-      status: TaskStatus.pending,
-      notes: 'Include the observations table.',
-      resource: 'https://school.example/lab-guide',
-      color: const Color(0xFF56A58A),
-    ),
-  ];
+  final tasks = <PlannerTask>[];
+
+  List<PlannerTask> get _activeTasks =>
+      tasks.where((task) => task.status != TaskStatus.completed).toList();
+
+  /// Unfinished tasks due today, earliest first.
+  List<PlannerTask> get _todayTasks {
+    final now = DateTime.now();
+    return _activeTasks
+        .where(
+          (task) =>
+              task.due.year == now.year &&
+              task.due.month == now.month &&
+              task.due.day == now.day,
+        )
+        .toList()
+      ..sort((a, b) => a.due.compareTo(b.due));
+  }
+
+  String get _plannedLabel {
+    final minutes = _activeTasks.fold<int>(
+      0,
+      (sum, task) => sum + task.estimatedMinutes,
+    );
+    if (minutes <= 0) return 'No tasks planned yet';
+    final hours = minutes ~/ 60, rest = minutes % 60;
+    final time = hours == 0
+        ? '${rest}m'
+        : rest == 0
+        ? '${hours}h'
+        : '${hours}h ${rest}m';
+    return '$time planned';
+  }
+
   void saveTask(PlannerTask task, {PlannerTask? existing}) => setState(() {
     if (existing == null) {
       tasks.insert(0, task);
@@ -429,7 +428,7 @@ class _PlannerPageState extends State<PlannerPage> {
                   ),
                   SizedBox(height: 5),
                   Text(
-                    'You’ve studied 4 days in a row.',
+                    'Plan a task, then start a focus session.',
                     style: TextStyle(color: muted, fontSize: 12, height: 1.4),
                   ),
                 ],
@@ -648,26 +647,10 @@ class _PlannerPageState extends State<PlannerPage> {
           onPressed: () {},
           icon: const Icon(Icons.search_rounded, color: muted),
         ),
-        Stack(
-          alignment: Alignment.topRight,
-          children: [
-            IconButton(
-              onPressed: () {},
-              icon: const Icon(Icons.notifications_none_rounded, color: muted),
-            ),
-            Positioned(
-              right: 10,
-              top: 10,
-              child: Container(
-                width: 7,
-                height: 7,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE58F65),
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-          ],
+        IconButton(
+          onPressed: () => setState(() => selectedNav = 3),
+          tooltip: 'Reminders',
+          icon: const Icon(Icons.notifications_none_rounded, color: muted),
         ),
         PopupMenuButton<String>(
           tooltip: 'Account',
@@ -780,13 +763,15 @@ class _PlannerPageState extends State<PlannerPage> {
             color: Colors.white,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.cloud_done_outlined, size: 16, color: green),
-              SizedBox(width: 7),
+              const Icon(Icons.cloud_done_outlined, size: 16, color: green),
+              const SizedBox(width: 7),
               Text(
-                'All caught up',
-                style: TextStyle(
+                _activeTasks.isEmpty
+                    ? 'All caught up'
+                    : '${_activeTasks.length} task${_activeTasks.length == 1 ? '' : 's'} to do',
+                style: const TextStyle(
                   color: ink,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -890,23 +875,6 @@ class _PlannerPageState extends State<PlannerPage> {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(30),
-              ),
-              child: const Text(
-                'AI PLAN',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 9,
-                  letterSpacing: .8,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
           ],
         ),
         const SizedBox(height: 18),
@@ -922,10 +890,28 @@ class _PlannerPageState extends State<PlannerPage> {
         ),
         const SizedBox(height: 10),
         const Text(
-          'Three focused sessions, with breaks in between.',
+          'Block out distractions and work through your tasks.',
           style: TextStyle(color: Color(0xFFD0E1D9), fontSize: 12),
         ),
-        const SizedBox(height: 19),
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: () => setState(() => selectedNav = 8),
+            icon: const Icon(Icons.lock_clock_rounded, size: 18),
+            label: const Text('Start focus mode'),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF8BD1AF),
+              foregroundColor: ink,
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              textStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
         Row(
           children: [
             const Icon(
@@ -934,12 +920,12 @@ class _PlannerPageState extends State<PlannerPage> {
               size: 16,
             ),
             const SizedBox(width: 7),
-            const Expanded(
+            Expanded(
               child: Text(
-                '2h 30m planned',
+                _plannedLabel,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -948,7 +934,7 @@ class _PlannerPageState extends State<PlannerPage> {
             ),
             const SizedBox(width: 8),
             TextButton(
-              onPressed: () {},
+              onPressed: () => setState(() => selectedNav = 1),
               style: TextButton.styleFrom(
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
@@ -991,6 +977,16 @@ class _PlannerPageState extends State<PlannerPage> {
         ],
       ),
       const SizedBox(height: 5),
+      if (tasks.isEmpty)
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: _cardDecoration(),
+          child: const Text(
+            'No tasks yet — tap Add task to create one.',
+            style: TextStyle(color: muted, fontSize: 12),
+          ),
+        ),
       ...tasks.map(
         (task) => PlannerTaskCard(
           task: task,
@@ -1066,45 +1062,23 @@ class _PlannerPageState extends State<PlannerPage> {
           style: TextStyle(color: muted, fontSize: 11),
         ),
         const SizedBox(height: 19),
-        _event(
-          '09:00',
-          'Lecture: Linear Algebra',
-          'Room 204 · 1 hour',
-          const Color(0xFF6986CB),
-        ),
-        _event('11:30', 'Study session', 'Calculus II · 50 min', green),
-        _breakEvent(),
-        _event(
-          '14:00',
-          'Biology lab',
-          'Science building · 2 hours',
-          const Color(0xFFD98A61),
-        ),
-        _event(
-          '16:30',
-          'Review & recap',
-          'History · 30 min',
-          const Color(0xFF9B7CC6),
-        ),
-        const SizedBox(height: 9),
-        const Divider(color: Color(0xFFEDEFEB)),
-        const SizedBox(height: 9),
-        Row(
-          children: [
-            const Icon(Icons.calendar_today_outlined, color: green, size: 15),
-            const SizedBox(width: 8),
-            const Expanded(
-              child: Text(
-                'Synced with Google Calendar',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: muted, fontSize: 10),
-              ),
+        if (_todayTasks.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              'Nothing due today. Tasks due today will show up here.',
+              style: TextStyle(color: muted, fontSize: 11, height: 1.4),
             ),
-            const SizedBox(width: 8),
-            const Icon(Icons.check_circle, color: green, size: 14),
-          ],
-        ),
+          )
+        else
+          ..._todayTasks.map(
+            (task) => _event(
+              '${task.due.hour.toString().padLeft(2, '0')}:${task.due.minute.toString().padLeft(2, '0')}',
+              task.title,
+              '${task.course} · ${task.estimatedMinutes} min',
+              task.color,
+            ),
+          ),
       ],
     ),
   );
@@ -1157,21 +1131,6 @@ class _PlannerPageState extends State<PlannerPage> {
           ],
         ),
       );
-  Widget _breakEvent() => const Padding(
-    padding: EdgeInsets.only(left: 43, bottom: 13),
-    child: Row(
-      children: [
-        Icon(Icons.coffee_outlined, size: 14, color: Color(0xFFB58A50)),
-        SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            '12:20  Recharge break · 20 min',
-            style: TextStyle(color: muted, fontSize: 10),
-          ),
-        ),
-      ],
-    ),
-  );
   BoxDecoration _cardDecoration() => BoxDecoration(
     color: Colors.white,
     borderRadius: BorderRadius.circular(17),

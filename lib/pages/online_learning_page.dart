@@ -11,7 +11,6 @@ class OnlineLearningPage extends StatefulWidget {
 }
 
 class _OnlineLearningPageState extends State<OnlineLearningPage> {
-  final imported = <String>{};
   final platforms = const [
     (
       'Google Classroom',
@@ -26,27 +25,6 @@ class _OnlineLearningPageState extends State<OnlineLearningPage> {
       Color(0xFF6264A7),
     ),
   ];
-  final sampleAssignments = [
-    (
-      'Calculus II',
-      'Problem set 05',
-      DateTime.now().add(const Duration(days: 2)),
-      TaskPriority.high,
-    ),
-    (
-      'Biology',
-      'Cell structure worksheet',
-      DateTime.now().add(const Duration(days: 4)),
-      TaskPriority.medium,
-    ),
-    (
-      'World History',
-      'Primary source response',
-      DateTime.now().add(const Duration(days: 6)),
-      TaskPriority.low,
-    ),
-  ];
-
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     child: Center(
@@ -206,50 +184,19 @@ class _OnlineLearningPageState extends State<OnlineLearningPage> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Assignments to import',
-                style: TextStyle(
-                  color: ink,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            _badge('PREVIEW'),
-          ],
-        ),
-        const SizedBox(height: 5),
         const Text(
-          'Example course work from supported platforms.',
-          style: TextStyle(color: muted, fontSize: 10),
-        ),
-        const SizedBox(height: 9),
-        ...sampleAssignments.map(
-          (item) => ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.assignment_outlined, color: green),
-            title: Text(
-              item.$2,
-              style: const TextStyle(
-                color: ink,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            subtitle: Text(
-              '${item.$1} · Due ${_date(item.$3)}',
-              style: const TextStyle(color: muted, fontSize: 9),
-            ),
-            trailing: TextButton(
-              onPressed: imported.contains(item.$2)
-                  ? null
-                  : () => _import(item.$1, item.$2, item.$3, item.$4),
-              child: Text(imported.contains(item.$2) ? 'Added' : 'Import'),
-            ),
+          'Assignments to import',
+          style: TextStyle(
+            color: ink,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
           ),
+        ),
+        const SizedBox(height: 12),
+        _emptyState(
+          Icons.assignment_outlined,
+          'No courses connected yet',
+          'Connect a learning platform to import your assignments.',
         ),
       ],
     ),
@@ -273,13 +220,11 @@ class _OnlineLearningPageState extends State<OnlineLearningPage> {
           style: TextStyle(color: muted, fontSize: 10),
         ),
         const SizedBox(height: 12),
-        _classRow(
-          'Today · 9:00 AM',
-          'Linear Algebra lecture',
-          'Google Classroom',
+        _emptyState(
+          Icons.video_camera_front_outlined,
+          'No online classes yet',
+          'Your class meetings will appear here after you connect a platform.',
         ),
-        _classRow('Tomorrow · 1:30 PM', 'Biology seminar', 'Microsoft Teams'),
-        _classRow('Thu · 11:00 AM', 'History discussion', 'Google Classroom'),
         const Divider(height: 20),
         const Row(
           children: [
@@ -297,37 +242,6 @@ class _OnlineLearningPageState extends State<OnlineLearningPage> {
     ),
   );
 
-  Widget _classRow(String time, String title, String platform) => Padding(
-    padding: const EdgeInsets.only(top: 11),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Icon(Icons.video_camera_front_outlined, color: green, size: 16),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: ink,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                '$time · $platform',
-                style: const TextStyle(color: muted, fontSize: 9),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-
   Widget _resourcesCard() => _card(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -340,40 +254,42 @@ class _OnlineLearningPageState extends State<OnlineLearningPage> {
             fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(height: 6),
-        _resource(
-          'Calculus II',
-          'Lecture slides · Chapter 7',
-          Icons.slideshow_outlined,
-        ),
-        _resource(
-          'Biology',
-          'Cell biology reference guide',
-          Icons.description_outlined,
-        ),
-        _resource(
-          'World History',
-          'Primary sources collection',
-          Icons.link_outlined,
+        const SizedBox(height: 12),
+        _emptyState(
+          Icons.folder_open_outlined,
+          'No course materials yet',
+          'Slides, guides, and links from your courses will show up here.',
         ),
       ],
     ),
   );
 
-  Widget _resource(String course, String title, IconData icon) => ListTile(
-    dense: true,
-    contentPadding: EdgeInsets.zero,
-    leading: Icon(icon, color: green, size: 17),
-    title: Text(
-      title,
-      style: const TextStyle(
-        color: ink,
-        fontSize: 10,
-        fontWeight: FontWeight.w700,
+  Widget _emptyState(IconData icon, String title, String message) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(icon, color: muted, size: 18),
+      const SizedBox(width: 9),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                color: ink,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              message,
+              style: const TextStyle(color: muted, fontSize: 10, height: 1.4),
+            ),
+          ],
+        ),
       ),
-    ),
-    subtitle: Text(course, style: const TextStyle(color: muted, fontSize: 9)),
-    trailing: const Icon(Icons.open_in_new, color: muted, size: 14),
+    ],
   );
 
   Future<void> _connect(String platform) async {
@@ -392,30 +308,6 @@ class _OnlineLearningPageState extends State<OnlineLearningPage> {
         ],
       ),
     );
-  }
-
-  void _import(
-    String subject,
-    String title,
-    DateTime due,
-    TaskPriority priority,
-  ) {
-    widget.onImportTask(
-      PlannerTask(
-        title: title,
-        course: subject,
-        due: due,
-        kind: 'Assignment',
-        priority: priority,
-        status: TaskStatus.pending,
-        notes: 'Imported from a sample course feed.',
-        resource: '',
-        color: const Color(0xFF6986CB),
-      ),
-    );
-    setState(() => imported.add(title));
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('$title added to your tasks.')));
   }
 
   Widget _card({required Widget child}) => Container(
@@ -444,5 +336,4 @@ class _OnlineLearningPageState extends State<OnlineLearningPage> {
       ),
     ),
   );
-  String _date(DateTime date) => '${date.month}/${date.day}';
 }

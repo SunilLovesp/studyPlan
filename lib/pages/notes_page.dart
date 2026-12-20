@@ -34,24 +34,7 @@ class _NotesPageState extends State<NotesPage> {
   final searchController = TextEditingController();
   String subjectFilter = 'All subjects';
   StudyNote? selected;
-  final notes = <StudyNote>[
-    StudyNote(
-      title: 'Integration techniques',
-      subject: 'Calculus II',
-      content: 'Integration by parts is useful for products of functions. The formula is the integral of u dv equals uv minus the integral of v du. Choose u to simplify when differentiated. Trigonometric substitution can help with radicals.',
-      resources: 'https://openstax.org/books/calculus-volume-2',
-      attachments: [],
-      updatedAt: DateTime.now().subtract(const Duration(hours: 3)),
-    ),
-    StudyNote(
-      title: 'Trade routes & empires',
-      subject: 'World History',
-      content: 'Trade routes connected distant societies and encouraged exchange of goods, languages, and ideas. The Silk Road linked East Asia with the Mediterranean. Maritime networks moved spices and textiles across the Indian Ocean.',
-      resources: '',
-      attachments: ['chapter-8-reading.pdf'],
-      updatedAt: DateTime.now().subtract(const Duration(days: 1)),
-    ),
-  ];
+  final notes = <StudyNote>[];
 
   @override
   void dispose() {
@@ -121,69 +104,79 @@ class _NotesPageState extends State<NotesPage> {
     ],
   );
 
-  Widget _noteList() => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: _cardDecoration(),
-    child: Column(
-      children: [
-        TextField(
-          controller: searchController,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.search, size: 19),
-            hintText: 'Search notes, links, files',
-            suffixIcon: searchController.text.isEmpty
-                ? null
-                : IconButton(
-                    onPressed: () {
-                      searchController.clear();
-                      setState(() {});
-                    },
-                    icon: const Icon(Icons.close),
-                  ),
-            filled: true,
-            fillColor: const Color(0xFFFAFBF8),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
+  Widget _noteList() {
+    final subjects = _subjects;
+    // A deleted or renamed note can remove the filtered subject; fall back to
+    // all subjects so the dropdown never points at a missing value.
+    if (!subjects.contains(subjectFilter)) subjectFilter = 'All subjects';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: _cardDecoration(),
+      child: Column(
+        children: [
+          TextField(
+            controller: searchController,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search, size: 19),
+              hintText: 'Search notes, links, files',
+              suffixIcon: searchController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () {
+                        searchController.clear();
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.close),
+                    ),
+              filled: true,
+              fillColor: const Color(0xFFFAFBF8),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 10),
-        DropdownButtonFormField<String>(
-          isExpanded: true,
-          initialValue: subjectFilter,
-          decoration: const InputDecoration(
-            labelText: 'Subject',
-            isDense: true,
-          ),
-          items: _subjects
-              .map(
-                (subject) =>
-                    DropdownMenuItem(value: subject, child: Text(subject)),
-              )
-              .toList(),
-          onChanged: (value) =>
-              setState(() => subjectFilter = value ?? subjectFilter),
-        ),
-        const SizedBox(height: 10),
-        Expanded(
-          child: _filteredNotes.isEmpty
-              ? const Center(
-                  child: Text(
-                    'No matching notes.',
-                    style: TextStyle(color: muted, fontSize: 12),
-                  ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            key: ValueKey(subjects.join('|')),
+            isExpanded: true,
+            initialValue: subjectFilter,
+            decoration: const InputDecoration(
+              labelText: 'Subject',
+              isDense: true,
+            ),
+            items: subjects
+                .map(
+                  (subject) =>
+                      DropdownMenuItem(value: subject, child: Text(subject)),
                 )
-              : ListView.builder(
-                  itemCount: _filteredNotes.length,
-                  itemBuilder: (context, index) =>
-                      _noteListItem(_filteredNotes[index]),
-                ),
-        ),
-      ],
-    ),
-  );
+                .toList(),
+            onChanged: (value) =>
+                setState(() => subjectFilter = value ?? subjectFilter),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: _filteredNotes.isEmpty
+                ? Center(
+                    child: Text(
+                      notes.isEmpty
+                          ? 'No notes yet — tap New note to add one.'
+                          : 'No matching notes.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: muted, fontSize: 12),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: _filteredNotes.length,
+                    itemBuilder: (context, index) =>
+                        _noteListItem(_filteredNotes[index]),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _noteListItem(StudyNote note) => InkWell(
     onTap: () => setState(() => selected = note),
@@ -255,15 +248,17 @@ class _NotesPageState extends State<NotesPage> {
     if (note == null) {
       return Container(
         decoration: _cardDecoration(),
-        child: const Center(
+        child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.menu_book_outlined, color: green, size: 30),
-              SizedBox(height: 10),
+              const Icon(Icons.menu_book_outlined, color: green, size: 30),
+              const SizedBox(height: 10),
               Text(
-                'Select a note to read',
-                style: TextStyle(color: muted, fontSize: 12),
+                notes.isEmpty
+                    ? 'Your notes will appear here'
+                    : 'Select a note to read',
+                style: const TextStyle(color: muted, fontSize: 12),
               ),
             ],
           ),

@@ -27,35 +27,12 @@ class GoalsPage extends StatefulWidget {
 }
 
 class _GoalsPageState extends State<GoalsPage> {
-  final goals = <StudyGoal>[
-    StudyGoal(
-      title: 'Focused study time',
-      period: GoalPeriod.daily,
-      target: 120,
-      progress: 45,
-    ),
-    StudyGoal(
-      title: 'Study sessions',
-      period: GoalPeriod.weekly,
-      target: 8,
-      progress: 5,
-    ),
-    StudyGoal(
-      title: 'Practice questions',
-      period: GoalPeriod.monthly,
-      target: 60,
-      progress: 23,
-    ),
-  ];
-  final milestoneDone = <String, bool>{
-    'Finish Biology lab report': true,
-    'Complete Calculus review': false,
-    'Build a 7-day study streak': false,
-  };
+  final goals = <StudyGoal>[];
+  final milestoneDone = <String, bool>{};
   int messageIndex = 0;
-  double academicTarget = 3.7;
-  double currentGpa = 3.4;
-  int streak = 4;
+  double? academicTarget;
+  double? currentGpa;
+  int streak = 0;
   static const messages = [
     'Progress is built one focused session at a time.',
     'You don’t need a perfect day. Just take the next step.',
@@ -202,6 +179,11 @@ class _GoalsPageState extends State<GoalsPage> {
           ),
         ),
         const SizedBox(height: 12),
+        if (goals.isEmpty)
+          const Text(
+            'No goals yet — tap Set a goal to add one.',
+            style: TextStyle(color: muted, fontSize: 11),
+          ),
         ...goals.map(_goalRow),
       ],
     ),
@@ -313,7 +295,7 @@ class _GoalsPageState extends State<GoalsPage> {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              currentGpa.toStringAsFixed(1),
+              currentGpa?.toStringAsFixed(1) ?? '–',
               style: const TextStyle(
                 color: ink,
                 fontSize: 32,
@@ -333,6 +315,7 @@ class _GoalsPageState extends State<GoalsPage> {
             ),
             IconButton(
               onPressed: _editAcademicTarget,
+              tooltip: 'Edit GPA',
               icon: const Icon(Icons.edit_outlined, color: muted, size: 17),
             ),
           ],
@@ -340,17 +323,14 @@ class _GoalsPageState extends State<GoalsPage> {
         ClipRRect(
           borderRadius: BorderRadius.circular(6),
           child: LinearProgressIndicator(
-            value: (currentGpa / academicTarget).clamp(0.0, 1.0),
+            value: _gpaProgress,
             minHeight: 7,
             color: green,
             backgroundColor: const Color(0xFFE8ECE8),
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          'Target: ${academicTarget.toStringAsFixed(1)} · ${(academicTarget - currentGpa).clamp(0, 4).toStringAsFixed(1)} points to target',
-          style: const TextStyle(color: muted, fontSize: 9),
-        ),
+        Text(_gpaStatus, style: const TextStyle(color: muted, fontSize: 9)),
         const Divider(height: 22),
         Row(
           children: [
@@ -398,7 +378,7 @@ class _GoalsPageState extends State<GoalsPage> {
           _badgeRow(
             'First steps',
             'Complete your first goal',
-            true,
+            achieved >= 1,
             Icons.flag_rounded,
           ),
           _badgeRow(
@@ -474,15 +454,31 @@ class _GoalsPageState extends State<GoalsPage> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Long-term milestones',
-          style: TextStyle(
-            color: ink,
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-          ),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Long-term milestones',
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: _addMilestone,
+              icon: const Icon(Icons.add, size: 15),
+              label: const Text('Add'),
+            ),
+          ],
         ),
         const SizedBox(height: 7),
+        if (milestoneDone.isEmpty)
+          const Text(
+            'No milestones yet — tap Add to plan a bigger step.',
+            style: TextStyle(color: muted, fontSize: 10),
+          ),
         ...milestoneDone.entries.map(
           (entry) => CheckboxListTile(
             contentPadding: EdgeInsets.zero,
@@ -570,18 +566,55 @@ class _GoalsPageState extends State<GoalsPage> {
     disposeAfterDialog([title]);
   }
 
+  double get _gpaProgress {
+    final current = currentGpa;
+    final target = academicTarget;
+    if (current == null || target == null || target <= 0) return 0;
+    return (current / target).clamp(0.0, 1.0);
+  }
+
+  String get _gpaStatus {
+    final current = currentGpa;
+    final target = academicTarget;
+    if (current == null && target == null) {
+      return 'Tap edit to add your current GPA and target.';
+    }
+    if (target == null) return 'Tap edit to set a target GPA.';
+    if (current == null) {
+      return 'Target: ${target.toStringAsFixed(1)} · add your current GPA';
+    }
+    return 'Target: ${target.toStringAsFixed(1)} · ${(target - current).clamp(0, 4).toStringAsFixed(1)} points to target';
+  }
+
   Future<void> _editAcademicTarget() async {
-    final controller = TextEditingController(
-      text: academicTarget.toStringAsFixed(1),
+    final current = TextEditingController(
+      text: currentGpa?.toStringAsFixed(1) ?? '',
     );
-    final value = await showDialog<double>(
+    final target = TextEditingController(
+      text: academicTarget?.toStringAsFixed(1) ?? '',
+    );
+    final saved = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Academic target'),
-        content: TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Target GPA (0–4)'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: current,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(labelText: 'Current GPA (0–4)'),
+            ),
+            TextField(
+              controller: target,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(labelText: 'Target GPA (0–4)'),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -589,16 +622,55 @@ class _GoalsPageState extends State<GoalsPage> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () =>
-                Navigator.pop(context, double.tryParse(controller.text)),
+            onPressed: () => Navigator.pop(context, true),
             child: const Text('Save'),
           ),
         ],
       ),
     );
+    final currentValue = double.tryParse(current.text.trim());
+    final targetValue = double.tryParse(target.text.trim());
+    disposeAfterDialog([current, target]);
+    if (saved != true || !mounted) return;
+    setState(() {
+      if (currentValue != null && currentValue >= 0 && currentValue <= 4) {
+        currentGpa = currentValue;
+      }
+      if (targetValue != null && targetValue > 0 && targetValue <= 4) {
+        academicTarget = targetValue;
+      }
+    });
+  }
+
+  Future<void> _addMilestone() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add a milestone'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Milestone',
+            hintText: 'e.g. Finish lab report',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
     disposeAfterDialog([controller]);
-    if (value != null && value > 0 && value <= 4 && mounted) {
-      setState(() => academicTarget = value);
+    if (name != null && name.isNotEmpty && mounted) {
+      setState(() => milestoneDone.putIfAbsent(name, () => false));
     }
   }
 

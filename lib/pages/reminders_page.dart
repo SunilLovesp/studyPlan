@@ -31,32 +31,7 @@ class RemindersPage extends StatefulWidget {
 }
 
 class _RemindersPageState extends State<RemindersPage> {
-  final alerts = <StudyReminder>[
-    StudyReminder(
-      title: 'Problem set 04 due soon',
-      detail: 'Calculus II · Due today at 2:00 PM',
-      time: 'In 1 hour',
-      kind: ReminderKind.deadline,
-    ),
-    StudyReminder(
-      title: 'Biology lecture starts',
-      detail: 'Science building · Room 204',
-      time: 'Today, 10:30 AM',
-      kind: ReminderKind.classTime,
-    ),
-    StudyReminder(
-      title: 'Midterm: World History',
-      detail: 'Chapter 6–9 · Main Hall',
-      time: 'Tomorrow, 9:00 AM',
-      kind: ReminderKind.exam,
-    ),
-    StudyReminder(
-      title: 'Lab report is overdue',
-      detail: 'Biology · Update the draft status',
-      time: 'Overdue by 2 days',
-      kind: ReminderKind.overdue,
-    ),
-  ];
+  final alerts = <StudyReminder>[];
   final preferences = <ReminderKind, bool>{
     ReminderKind.deadline: true,
     ReminderKind.exam: true,
@@ -140,7 +115,8 @@ class _RemindersPageState extends State<RemindersPage> {
             padding: EdgeInsets.all(20),
             child: Center(
               child: Text(
-                'You’re all caught up.',
+                'No reminders yet — tap Custom reminder to add one.',
+                textAlign: TextAlign.center,
                 style: TextStyle(color: muted),
               ),
             ),

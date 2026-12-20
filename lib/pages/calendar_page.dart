@@ -38,8 +38,7 @@ class _CalendarPageState extends State<CalendarPage> {
 
   @override
   Widget build(BuildContext context) {
-    final allEvents = [..._sampleEvents, ...events]
-      ..sort((a, b) => a.start.compareTo(b.start));
+    final allEvents = [...events]..sort((a, b) => a.start.compareTo(b.start));
     final conflicts = _findConflicts(allEvents);
     return SingleChildScrollView(
       child: Center(
@@ -79,47 +78,6 @@ class _CalendarPageState extends State<CalendarPage> {
         ),
       ),
     );
-  }
-
-  List<CalendarEvent> get _sampleEvents {
-    final today = DateTime(_today.year, _today.month, _today.day);
-    return [
-      CalendarEvent(
-        title: 'Linear Algebra lecture',
-        source: 'Class schedule · Room 204',
-        start: today.add(const Duration(hours: 9)),
-        end: today.add(const Duration(hours: 10)),
-        kind: CalendarEventKind.classEvent,
-      ),
-      CalendarEvent(
-        title: 'Calculus problem set',
-        source: 'Assignment · Due today',
-        start: today.add(const Duration(hours: 14)),
-        end: today.add(const Duration(hours: 14, minutes: 30)),
-        kind: CalendarEventKind.assignment,
-      ),
-      CalendarEvent(
-        title: 'Biology lab',
-        source: 'Class schedule · Science building',
-        start: today.add(const Duration(hours: 14)),
-        end: today.add(const Duration(hours: 16)),
-        kind: CalendarEventKind.classEvent,
-      ),
-      CalendarEvent(
-        title: 'World History midterm',
-        source: 'Exam · Main Hall',
-        start: today.add(const Duration(days: 1, hours: 9)),
-        end: today.add(const Duration(days: 1, hours: 11)),
-        kind: CalendarEventKind.exam,
-      ),
-      CalendarEvent(
-        title: 'Study group',
-        source: 'Personal event',
-        start: today.add(const Duration(days: 2, hours: 15)),
-        end: today.add(const Duration(days: 2, hours: 16)),
-        kind: CalendarEventKind.personal,
-      ),
-    ];
   }
 
   Widget _heading() => ResponsivePageHeader(
@@ -336,7 +294,7 @@ class _CalendarPageState extends State<CalendarPage> {
               ),
             ),
           ),
-        ] else
+        ] else if (allEvents.isNotEmpty)
           Container(
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(10),
@@ -357,6 +315,14 @@ class _CalendarPageState extends State<CalendarPage> {
                   ),
                 ),
               ],
+            ),
+          ),
+        if (allEvents.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              'No events yet — tap Add event or Import classes to fill your calendar.',
+              style: TextStyle(color: muted, fontSize: 11, height: 1.4),
             ),
           ),
         ...allEvents.map(_eventRow),

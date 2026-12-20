@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/dialog_helpers.dart';
 
 class LearningTopic {
   LearningTopic({
@@ -35,37 +36,7 @@ class LearningLabPage extends StatefulWidget {
 class _LearningLabPageState extends State<LearningLabPage> {
   final styles = <String>{'Practice problems'};
   final materials = TextEditingController();
-  final topics = <LearningTopic>[
-    LearningTopic(
-      subject: 'Calculus II',
-      name: 'Series convergence',
-      difficulty: 4,
-      retention: 42,
-      nextReview: DateTime.now().subtract(const Duration(days: 1)),
-    ),
-    LearningTopic(
-      subject: 'Biology',
-      name: 'Cell membrane transport',
-      difficulty: 3,
-      retention: 58,
-      nextReview: DateTime.now(),
-    ),
-    LearningTopic(
-      subject: 'World History',
-      name: 'Trade routes',
-      difficulty: 2,
-      retention: 81,
-      nextReview: DateTime.now().add(const Duration(days: 3)),
-      complete: true,
-    ),
-    LearningTopic(
-      subject: 'Calculus II',
-      name: 'Integration by parts',
-      difficulty: 3,
-      retention: 67,
-      nextReview: DateTime.now().add(const Duration(days: 1)),
-    ),
-  ];
+  final topics = <LearningTopic>[];
   final flashcards = <StudyFlashcard>[];
   int selectedCard = 0;
   bool showAnswer = false;
@@ -242,7 +213,12 @@ class _LearningLabPageState extends State<LearningLabPage> {
           style: TextStyle(color: muted, fontSize: 10),
         ),
         const SizedBox(height: 10),
-        if (weakTopics.isEmpty)
+        if (topics.isEmpty)
+          const Text(
+            'Add the topics you’re studying to get revision suggestions.',
+            style: TextStyle(color: muted, fontSize: 11),
+          )
+        else if (weakTopics.isEmpty)
           const Text(
             'You’re retaining your topics well. Keep reviewing regularly.',
             style: TextStyle(color: muted, fontSize: 11),
@@ -319,13 +295,24 @@ class _LearningLabPageState extends State<LearningLabPage> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Topic retention & difficulty',
-          style: TextStyle(
-            color: ink,
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-          ),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Topic retention & difficulty',
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: _addTopic,
+              icon: const Icon(Icons.add, size: 15),
+              label: const Text('Add topic'),
+            ),
+          ],
         ),
         const SizedBox(height: 5),
         const Text(
@@ -333,6 +320,11 @@ class _LearningLabPageState extends State<LearningLabPage> {
           style: TextStyle(color: muted, fontSize: 10),
         ),
         const SizedBox(height: 9),
+        if (topics.isEmpty)
+          const Text(
+            'No topics yet. Add a topic to start tracking recall.',
+            style: TextStyle(color: muted, fontSize: 11),
+          ),
         ...topics.map(
           (topic) => Container(
             margin: const EdgeInsets.only(top: 8),
@@ -577,6 +569,11 @@ class _LearningLabPageState extends State<LearningLabPage> {
             style: TextStyle(color: muted, fontSize: 10),
           ),
           const SizedBox(height: 10),
+          if (topics.isEmpty)
+            const Text(
+              'Subjects appear here once you add topics.',
+              style: TextStyle(color: muted, fontSize: 11),
+            ),
           ...subjects.map((subject) {
             final subjectTopics = topics
                 .where((topic) => topic.subject == subject)
@@ -611,7 +608,9 @@ class _LearningLabPageState extends State<LearningLabPage> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(5),
                     child: LinearProgressIndicator(
-                      value: complete / subjectTopics.length,
+                      value: subjectTopics.isEmpty
+                          ? 0
+                          : complete / subjectTopics.length,
                       minHeight: 6,
                       color: green,
                       backgroundColor: const Color(0xFFE8ECE8),
@@ -639,6 +638,56 @@ class _LearningLabPageState extends State<LearningLabPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _addTopic() async {
+    final subject = TextEditingController(), name = TextEditingController();
+    final result = await showDialog<(String, String)>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add a topic'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: name,
+              decoration: const InputDecoration(labelText: 'Topic'),
+            ),
+            TextField(
+              controller: subject,
+              decoration: const InputDecoration(labelText: 'Subject'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (name.text.trim().isEmpty) return;
+              Navigator.pop(context, (name.text.trim(), subject.text.trim()));
+            },
+            child: const Text('Add topic'),
+          ),
+        ],
+      ),
+    );
+    disposeAfterDialog([subject, name]);
+    if (result != null && mounted) {
+      setState(
+        () => topics.add(
+          LearningTopic(
+            subject: result.$2.isEmpty ? 'General' : result.$2,
+            name: result.$1,
+            difficulty: 3,
+            retention: 0,
+            nextReview: DateTime.now(),
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _reviewTopic(LearningTopic topic) async {
@@ -687,7 +736,9 @@ class _LearningLabPageState extends State<LearningLabPage> {
     );
     if (result != null && mounted) {
       setState(() {
-        topic.retention = ((topic.retention + result) / 2).round();
+        topic.retention = topic.retention == 0
+            ? result
+            : ((topic.retention + result) / 2).round();
         final interval = result < 60
             ? 1
             : result < 80

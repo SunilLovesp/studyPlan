@@ -560,9 +560,9 @@ class _SmartPlannerPageState extends State<SmartPlannerPage> {
     }
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'Assignments distributed across available days before internal deadlines.',
+          pending.isEmpty ? 'Add tasks first, then balance your workload.' : 'Assignments distributed across available days before internal deadlines.',
         ),
       ),
     );

@@ -20,69 +20,7 @@ class _TimetablePageState extends State<TimetablePage> {
   TimetableView view = TimetableView.week;
   int selectedWeekday = DateTime.now().weekday;
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
-  final sessions = <StudySession>[
-    StudySession(
-      title: 'Calculus problem set',
-      subject: 'Calculus II',
-      weekday: 1,
-      startMinute: 9 * 60,
-      durationMinutes: 60,
-      kind: SessionKind.study,
-      recurring: true,
-    ),
-    StudySession(
-      title: 'Recharge break',
-      subject: 'Break',
-      weekday: 1,
-      startMinute: 10 * 60,
-      durationMinutes: 30,
-      kind: SessionKind.breakTime,
-      recurring: true,
-    ),
-    StudySession(
-      title: 'Biology review',
-      subject: 'Biology',
-      weekday: 1,
-      startMinute: 11 * 60,
-      durationMinutes: 60,
-      kind: SessionKind.study,
-    ),
-    StudySession(
-      title: 'Lunch & free time',
-      subject: 'Personal',
-      weekday: 1,
-      startMinute: 12 * 60,
-      durationMinutes: 60,
-      kind: SessionKind.freeTime,
-      recurring: true,
-    ),
-    StudySession(
-      title: 'History reading',
-      subject: 'World History',
-      weekday: 2,
-      startMinute: 14 * 60,
-      durationMinutes: 90,
-      kind: SessionKind.study,
-      recurring: true,
-    ),
-    StudySession(
-      title: 'Short break',
-      subject: 'Break',
-      weekday: 2,
-      startMinute: 15 * 60 + 30,
-      durationMinutes: 30,
-      kind: SessionKind.breakTime,
-    ),
-    StudySession(
-      title: 'Physics practice',
-      subject: 'Physics',
-      weekday: 4,
-      startMinute: 10 * 60,
-      durationMinutes: 60,
-      kind: SessionKind.study,
-      recurring: true,
-    ),
-  ];
+  final sessions = <StudySession>[];
 
   @override
   Widget build(BuildContext context) => MinHeightScroll(
@@ -94,6 +32,13 @@ class _TimetablePageState extends State<TimetablePage> {
         const SizedBox(height: 20),
         _toolbar(),
         const SizedBox(height: 18),
+        if (sessions.isEmpty) ...[
+          const Text(
+            'No sessions yet — tap Add session to plan your week.',
+            style: TextStyle(color: muted, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+        ],
         Expanded(child: _viewBody()),
       ],
     ),
@@ -636,6 +581,14 @@ class _TimetablePageState extends State<TimetablePage> {
   }
 
   void _rebalance() {
+    if (sessions.every((s) => s.kind != SessionKind.study)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Add a study session first, then adjust the schedule.'),
+        ),
+      );
+      return;
+    }
     final fixed = sessions.where((s) => s.kind != SessionKind.study).toList();
     final studies = sessions.where((s) => s.kind == SessionKind.study).toList()
       ..sort((a, b) => a.startMinute.compareTo(b.startMinute));
