@@ -387,7 +387,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lovesp.studyplanner;
 				DEVELOPMENT_TEAM = G4GV4TBJV7;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -573,7 +572,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lovesp.studyplanner;
 				DEVELOPMENT_TEAM = G4GV4TBJV7;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -597,7 +595,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lovesp.studyplanner;
 				DEVELOPMENT_TEAM = G4GV4TBJV7;
 				PRODUCT_NAME = "$(TARGET_NAME)";
