@@ -65,7 +65,7 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     navigatorKey: _navigatorKey,
-    title: 'Studyflow',
+    title: 'studyflow by SP',
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light,
     home: ValueListenableBuilder<bool>(

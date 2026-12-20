@@ -21,6 +21,7 @@ import 'life_hub_page.dart';
 import 'reminders_page.dart';
 import 'timetable_page.dart';
 import 'student_profile_page.dart';
+import '../widgets/brand_name.dart';
 import '../widgets/dialog_helpers.dart';
 import '../widgets/planner_task_card.dart';
 
@@ -366,18 +367,7 @@ class _PlannerPageState extends State<PlannerPage> {
                   child: const Icon(Icons.auto_awesome, color: green, size: 19),
                 ),
                 const SizedBox(width: 10),
-                const Flexible(
-                  child: Text(
-                    'studyflow',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: ink,
-                    ),
-                  ),
-                ),
+                const Flexible(child: BrandName(fontSize: 20)),
               ],
             ),
             const SizedBox(height: 48),
@@ -622,18 +612,7 @@ class _PlannerPageState extends State<PlannerPage> {
         if (MediaQuery.sizeOf(context).width < 1000) ...[
           const Icon(Icons.auto_awesome, color: green),
           const SizedBox(width: 9),
-          const Expanded(
-            child: Text(
-              'studyflow',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: ink,
-              ),
-            ),
-          ),
+          const Expanded(child: BrandName()),
         ] else
           Expanded(
             child: Text(

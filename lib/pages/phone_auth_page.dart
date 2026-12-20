@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_helpers.dart';
 import '../theme/app_theme.dart';
 import '../widgets/responsive_page_header.dart';
+import '../widgets/brand_name.dart';
 
 class PhoneAuthPage extends StatefulWidget {
   const PhoneAuthPage({required this.firebaseReady, super.key});
@@ -44,7 +45,13 @@ class _PhoneAuthPageState extends State<PhoneAuthPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.auto_awesome, color: green, size: 30),
+                const Row(
+                  children: [
+                    Icon(Icons.auto_awesome, color: green, size: 30),
+                    SizedBox(width: 10),
+                    Flexible(child: BrandName(fontSize: 22)),
+                  ],
+                ),
                 const SizedBox(height: 18),
                 ResponsivePageHeader(
                   title: isSignUp ? 'Create your account' : 'Welcome back',
