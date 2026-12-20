@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 
 import 'firebase_options.dart';
 import 'pages/phone_auth_page.dart';
+import 'pages/phone_lock_page.dart';
 import 'pages/planner_page.dart';
 import 'services/auth_helpers.dart';
+import 'services/phone_lock_service.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -25,12 +27,39 @@ Future<void> main() async {
   runApp(StudyFlowApp(firebaseReady: firebaseReady));
 }
 
-class StudyFlowApp extends StatelessWidget {
+class StudyFlowApp extends StatefulWidget {
   const StudyFlowApp({required this.firebaseReady, super.key});
   final bool firebaseReady;
 
   @override
+  State<StudyFlowApp> createState() => _StudyFlowAppState();
+}
+
+class _StudyFlowAppState extends State<StudyFlowApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _resumePhoneLock());
+  }
+
+  /// If Studyflow was closed during a locked focus session (iOS keeps other
+  /// apps blocked meanwhile), bring the lock screen back on relaunch.
+  Future<void> _resumePhoneLock() async {
+    final session = await PhoneLockService.activeSession();
+    final navigator = _navigatorKey.currentState;
+    if (session == null || navigator == null) return;
+    await showPhoneLock(
+      navigator,
+      startedAt: session.startedAt,
+      endsAt: session.endsAt,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: _navigatorKey,
     title: 'Studyflow',
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light,
@@ -38,7 +67,7 @@ class StudyFlowApp extends StatelessWidget {
       valueListenable: guestMode,
       builder: (context, isGuest, _) {
         if (isGuest) return const PlannerPage();
-        return firebaseReady
+        return widget.firebaseReady
             ? const AuthGate()
             : const PhoneAuthPage(firebaseReady: false);
       },

@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../widgets/responsive_page_header.dart';
-
+import '../services/phone_lock_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/dialog_helpers.dart';
+import '../widgets/responsive_page_header.dart';
+import 'phone_lock_page.dart';
 
 enum FocusPhase { focus, breakTime }
 
@@ -17,6 +18,7 @@ class FocusTimerController extends ChangeNotifier {
   int focusedSecondsToday = 0;
   int sessionFocusedSeconds = 0;
   int completedCycles = 0;
+  int lockedSessionsCompleted = 0;
   FocusPhase phase = FocusPhase.focus;
   bool isRunning = false;
   Timer? _timer;
@@ -53,6 +55,30 @@ class FocusTimerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void pause() {
+    if (!isRunning) return;
+    _pause();
+    notifyListeners();
+  }
+
+  /// Starts the break countdown after a locked focus block finishes.
+  void startBreak() {
+    _pause();
+    phase = FocusPhase.breakTime;
+    remainingSeconds = breakMinutes * 60;
+    sessionFocusedSeconds = 0;
+    isRunning = true;
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    notifyListeners();
+  }
+
+  /// Records focus time earned outside the Pomodoro timer (e.g. phone lock).
+  void recordLockedSession({required int seconds, required bool completed}) {
+    focusedSecondsToday += seconds;
+    if (completed) lockedSessionsCompleted++;
+    notifyListeners();
+  }
+
   void reset() {
     _pause();
     phase = FocusPhase.focus;
@@ -72,9 +98,11 @@ class FocusTimerController extends ChangeNotifier {
       phase = FocusPhase.breakTime;
       remainingSeconds = breakMinutes * 60;
     } else {
+      // Break over: wait for the user to start the next (locked) focus block.
       completedCycles++;
       phase = FocusPhase.focus;
       remainingSeconds = focusMinutes * 60;
+      _pause();
     }
     notifyListeners();
   }
@@ -99,7 +127,11 @@ class FocusModePage extends StatefulWidget {
 }
 
 class _FocusModePageState extends State<FocusModePage> {
+  static const _lockPresets = [15, 30, 45, 60, 90, 120];
+
   late final FocusTimerController controller;
+  final _lockGoal = TextEditingController();
+  int _lockMinutes = 30;
   bool _wasBreak = false;
 
   @override
@@ -113,6 +145,7 @@ class _FocusModePageState extends State<FocusModePage> {
   void dispose() {
     controller.removeListener(_onTick);
     controller.dispose();
+    _lockGoal.dispose();
     super.dispose();
   }
 
@@ -139,35 +172,11 @@ class _FocusModePageState extends State<FocusModePage> {
           children: [
             _header(),
             const SizedBox(height: 20),
+            _phoneLockCard(),
+            const SizedBox(height: 16),
             _timerCard(),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _metric(
-                    'Focused today',
-                    _format(controller.focusedSecondsToday),
-                    Icons.bolt_rounded,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _metric(
-                    'Completed cycles',
-                    '${controller.completedCycles}',
-                    Icons.loop_rounded,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _metric(
-                    'Daily goal',
-                    '${controller.dailyGoalMinutes} min',
-                    Icons.flag_outlined,
-                  ),
-                ),
-              ],
-            ),
+            _metrics(),
             const SizedBox(height: 16),
             _tipsCard(),
           ],
@@ -179,12 +188,60 @@ class _FocusModePageState extends State<FocusModePage> {
   Widget _header() => ResponsivePageHeader(
     title: 'Focus mode',
     subtitle: 'One task, one session, one step at a time.',
-    action: OutlinedButton.icon(
-      onPressed: _openDistractionFree,
-      icon: const Icon(Icons.fullscreen, size: 17),
-      label: const Text('Distraction-free'),
+    action: FilledButton.icon(
+      onPressed: _startPhoneLock,
+      icon: const Icon(Icons.lock_rounded, size: 17),
+      label: const Text('Lock phone'),
+      style: FilledButton.styleFrom(backgroundColor: green),
     ),
   );
+
+  Widget _metrics() {
+    final tiles = [
+      _metric(
+        'Focused today',
+        _format(controller.focusedSecondsToday),
+        Icons.bolt_rounded,
+      ),
+      _metric(
+        'Completed cycles',
+        '${controller.completedCycles}',
+        Icons.loop_rounded,
+      ),
+      _metric(
+        'Phone locks done',
+        '${controller.lockedSessionsCompleted}',
+        Icons.lock_outline_rounded,
+      ),
+      _metric(
+        'Daily goal',
+        '${controller.dailyGoalMinutes} min',
+        Icons.flag_outlined,
+      ),
+    ];
+    Widget row(List<Widget> items) => IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(width: 12),
+            Expanded(child: items[i]),
+          ],
+        ],
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth >= 600
+          ? row(tiles)
+          : Column(
+              children: [
+                row(tiles.sublist(0, 2)),
+                const SizedBox(height: 12),
+                row(tiles.sublist(2)),
+              ],
+            ),
+    );
+  }
 
   Widget _timerCard() => Container(
     width: double.infinity,
@@ -299,18 +356,22 @@ class _FocusModePageState extends State<FocusModePage> {
                 runSpacing: 6,
                 children: [
                   FilledButton.icon(
-                    onPressed: controller.toggle,
+                    onPressed: controller.phase == FocusPhase.focus
+                        ? _startFocusBlock
+                        : controller.toggle,
                     icon: Icon(
-                      controller.isRunning
+                      controller.phase == FocusPhase.focus
+                          ? Icons.lock_rounded
+                          : controller.isRunning
                           ? Icons.pause_rounded
                           : Icons.play_arrow_rounded,
                     ),
                     label: Text(
-                      controller.isRunning
-                          ? 'Pause'
-                          : controller.sessionFocusedSeconds > 0
-                          ? 'Resume'
-                          : 'Start focus',
+                      controller.phase == FocusPhase.focus
+                          ? 'Start focus'
+                          : controller.isRunning
+                          ? 'Pause break'
+                          : 'Resume break',
                     ),
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.white,
@@ -378,6 +439,246 @@ class _FocusModePageState extends State<FocusModePage> {
       ],
     ),
   );
+
+  Widget _phoneLockCard() => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(18),
+    decoration: _cardDecoration(),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.phonelink_lock_rounded, color: green, size: 19),
+            SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                'Lock your phone',
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        const Text(
+          'Pick a time. Your phone stays locked on the focus screen until it’s up.',
+          style: TextStyle(color: muted, fontSize: 11, height: 1.4),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final minutes in _lockPresets)
+              ChoiceChip(
+                label: Text(_lockLabel(minutes)),
+                selected: _lockMinutes == minutes,
+                onSelected: (_) => setState(() => _lockMinutes = minutes),
+                selectedColor: const Color(0xFF8BD1AF),
+              ),
+            ChoiceChip(
+              avatar: const Icon(Icons.tune, size: 15),
+              label: Text(
+                _lockPresets.contains(_lockMinutes)
+                    ? 'Custom'
+                    : _lockLabel(_lockMinutes),
+              ),
+              selected: !_lockPresets.contains(_lockMinutes),
+              onSelected: (_) => _customLockDuration(),
+              selectedColor: const Color(0xFF8BD1AF),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _lockGoal,
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(
+            labelText: 'What will you work on? (optional)',
+            isDense: true,
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: _startPhoneLock,
+            icon: const Icon(Icons.lock_rounded, size: 18),
+            label: Text('Lock phone for ${_lockLabel(_lockMinutes)}'),
+            style: FilledButton.styleFrom(
+              backgroundColor: green,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _customLockDuration() async {
+    final minutes = TextEditingController(text: '$_lockMinutes');
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Lock duration'),
+        content: TextField(
+          controller: minutes,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Minutes (1–480)'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = int.tryParse(minutes.text);
+              if (value != null && value >= 1 && value <= 480) {
+                Navigator.pop(dialogContext, value);
+              }
+            },
+            child: const Text('Set'),
+          ),
+        ],
+      ),
+    );
+    disposeAfterDialog([minutes]);
+    if (picked != null && mounted) setState(() => _lockMinutes = picked);
+  }
+
+  /// "Start focus" on the Pomodoro timer: locks the phone for the focus
+  /// length, then starts the break countdown when the lock ends.
+  Future<void> _startFocusBlock() async {
+    final result = await _lockPhone(
+      minutes: controller.focusMinutes,
+      askFirst: false,
+      showSummary: false,
+    );
+    if (result == null || !mounted) return;
+    if (result.completed) {
+      controller.startBreak();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Focus block complete! Phone unlocked — enjoy a '
+            '${controller.breakMinutes}-minute break.',
+          ),
+        ),
+      );
+    } else {
+      controller.reset();
+    }
+  }
+
+  Future<void> _startPhoneLock() async {
+    await _lockPhone(minutes: _lockMinutes, goal: _lockGoal.text);
+  }
+
+  /// Locks the phone for [minutes] and records the result. Returns null if
+  /// the user cancelled before the lock started.
+  Future<PhoneLockResult?> _lockPhone({
+    required int minutes,
+    String goal = '',
+    bool askFirst = true,
+    bool showSummary = true,
+  }) async {
+    final confirmed = !askFirst || await _confirmLock(minutes);
+    if (!confirmed || !mounted) return null;
+
+    final permissionError = await PhoneLockService.prepare();
+    if (!mounted) return null;
+    if (permissionError != null) {
+      final lockAnyway = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.admin_panel_settings_outlined),
+          title: const Text('Phone lock needs permission'),
+          content: Text(permissionError),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Start lock'),
+            ),
+          ],
+        ),
+      );
+      if (lockAnyway != true || !mounted) return null;
+    }
+
+    controller.pause();
+    final startedAt = DateTime.now();
+    final result = await showPhoneLock(
+      Navigator.of(context, rootNavigator: true),
+      startedAt: startedAt,
+      endsAt: startedAt.add(Duration(minutes: minutes)),
+      goal: goal,
+    );
+    if (result == null || !mounted) return result;
+
+    controller.recordLockedSession(
+      seconds: result.focusedSeconds,
+      completed: result.completed,
+    );
+    if (!showSummary && result.completed) return result;
+    final focused = (result.focusedSeconds / 60).floor();
+    final leftNote = result.timesLeftApp > 0
+        ? ' You left the app ${result.timesLeftApp}×.'
+        : '';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.completed
+              ? 'Focus complete! $focused min locked in. Phone unlocked.$leftNote'
+              : 'Session ended early after $focused min.$leftNote',
+        ),
+      ),
+    );
+    return result;
+  }
+
+  Future<bool> _confirmLock(int minutes) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.lock_clock_outlined),
+        title: Text('Lock phone for ${_lockLabel(minutes)}?'),
+        content: const Text(
+          'You won’t be able to use other apps until the timer ends. '
+          'On Android, accept the “Pin app” prompt to block Home and Recents. '
+          'On iPhone, allow Screen Time access so other apps can be blocked. '
+          'An emergency exit is available by holding the button for 3 seconds.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Lock now'),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  String _lockLabel(int minutes) {
+    if (minutes < 60) return '$minutes min';
+    final h = minutes ~/ 60, m = minutes % 60;
+    return m == 0 ? '$h h' : '$h h $m m';
+  }
 
   Widget _tipsCard() => Container(
     padding: const EdgeInsets.all(16),
@@ -488,12 +789,6 @@ class _FocusModePageState extends State<FocusModePage> {
     disposeAfterDialog([focus, pause, goal]);
   }
 
-  void _openDistractionFree() => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => _DistractionFreePage(controller: controller),
-    ),
-  );
-
   String _formatCountdown(int seconds) =>
       '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
   String _format(int seconds) =>
@@ -502,72 +797,5 @@ class _FocusModePageState extends State<FocusModePage> {
     color: Colors.white,
     borderRadius: BorderRadius.circular(16),
     border: Border.all(color: const Color(0xFFEDEFEB)),
-  );
-}
-
-class _DistractionFreePage extends StatelessWidget {
-  const _DistractionFreePage({required this.controller});
-  final FocusTimerController controller;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF142D26),
-    body: SafeArea(
-      child: Center(
-        child: AnimatedBuilder(
-          animation: controller,
-          builder: (context, _) => Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text(
-                'STUDYFLOW · FOCUS',
-                style: TextStyle(
-                  color: Color(0xFFAED8C2),
-                  letterSpacing: 2,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 50),
-              Text(
-                controller.phase == FocusPhase.focus ? 'Focus' : 'Take a break',
-                style: const TextStyle(color: Colors.white, fontSize: 19),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '${(controller.remainingSeconds ~/ 60).toString().padLeft(2, '0')}:${(controller.remainingSeconds % 60).toString().padLeft(2, '0')}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 76,
-                  fontWeight: FontWeight.w300,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
-              const SizedBox(height: 32),
-              FilledButton.icon(
-                onPressed: controller.toggle,
-                icon: Icon(
-                  controller.isRunning ? Icons.pause : Icons.play_arrow,
-                ),
-                label: Text(controller.isRunning ? 'Pause' : 'Resume'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF8BD1AF),
-                  foregroundColor: ink,
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextButton.icon(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.fullscreen_exit, color: Colors.white70),
-                label: const Text(
-                  'Exit focus mode',
-                  style: TextStyle(color: Colors.white70),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
   );
 }
